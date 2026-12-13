@@ -25,6 +25,11 @@ A gap SHALL be dimensioned only when at least one bounding face is `Open Wall - 
 - **WHEN** both faces bounding a gap are `Closed Wall - RX`
 - **THEN** the gap is not dimensioned
 
+#### Scenario: Space inside a single stand
+
+- **WHEN** a gap lies between two walls of the same stand rather than between two stands
+- **THEN** it is not dimensioned, even where both its faces are `Open Wall - RX`
+
 #### Scenario: Stand face mistyped as closed
 
 - **WHEN** an aisle-facing stand face is typed `Closed Wall - RX`

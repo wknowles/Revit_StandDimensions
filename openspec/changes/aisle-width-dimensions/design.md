@@ -6,10 +6,16 @@ See proposal.md for motivation. Constraints that shape the approach:
 
 - Aisles are empty space; only walls can be measured, so every decision here starts from wall faces.
 - Two stand wall types, `Open Wall - RX` and `Closed Wall - RX`, plus `RX - Generic Venue Wall` at the hall boundary. The type combination is what separates an accessible aisle from the dead space inside a cluster.
-- Stands carry their parameters on rooms; rooms are not needed for this and the run must not depend on them.
+- Stands carry their parameters on rooms; rooms are the only reliable way to tell a face looking into its own stand from a face looking into an aisle.
 - 1000+ stands. Anything that scales with the number of faces per view has to survive that number.
 - Dimensions are view-specific, and their formatting is owned by the dimension type, not by the code that creates them.
-- No model is available from this repository, so the reference acquisition path is unverified until the probe task runs.
+
+Probe result, against a 43-wall test model on Revit 2027:
+
+- `NewDimension` accepts two references taken from ray hits, so the approach is sound. Two test dimensions were created and both read the expected 4 m.
+- Type names are singular: `Open Wall - RX` and `Closed Wall - RX`. The venue type is `RX - Generic Venue Wall`, and the test model contains no walls of it.
+- 86 long faces from 43 walls, no face without a reference, 86 end caps skipped. Both faces of every wall were probed, and every ray that hit anything hit at roughly 4 m whether it started from the aisle side or the stand side. The ray alone cannot say which side it left from, which is the problem the face classification below exists to solve.
+- Walls in this model are a few millimetres thick, so a clear width is within a few millimetres of the centre-line distance.
 
 ## Goals / Non-Goals
 
@@ -25,7 +31,9 @@ See proposal.md for motivation. Constraints that shape the approach:
 
 ## Decisions
 
-**Ray casting from open faces, using the hit reference.** For each `Open Wall - RX` face, shoot a ray from its midpoint along its outward normal; the first hit gives both the opposing face and the distance, and the hit carries the `Reference` a dimension needs. Pairing and reference acquisition in one operation, which is why this beats every alternative. Rejected: drawn centrelines (manual input the user rejected), distance-field sampling (gives widths but no references for dimensions), room-based measurement (aisles are not rooms).
+**Aisle-facing faces classified by room membership.** Every wall has two long faces and the ray cannot say which side it left from, so each face is tested first: a point 100 mm along its outward normal, then `GetRoomAtPoint`. A room there means the face looks into its own stand and is dropped; no room means it looks into circulation and is kept. Rooms already exist for every stand, this costs one lookup per face, and it turns "space between stands" into something the model can answer. Rejected: deciding by what the ray hits, which cannot work, since a face looking into its own 4 m stand and a face looking across a 4 m aisle return the same distance and the same wall types.
+
+**Ray casting from aisle-facing faces, using the hit reference.** For each retained face, shoot a ray from its midpoint along its outward normal; the first hit gives both the opposing face and the distance, and the hit carries the `Reference` a dimension needs. Pairing and reference acquisition in one operation, which is why this beats every alternative. Rejected: drawn centrelines (manual input the user rejected), distance-field sampling (gives widths but no references for dimensions).
 
 **Segmentation by breakpoints, not by sampling.** Width can only change where a bounding face begins or ends, so the cut points are exactly the face endpoints, and every resulting interval has one width by construction. Deterministic, no sampling tolerance, no missed pinch between samples. Rejected: sampling widths along the aisle at fixed intervals and detecting changes, which needs a tolerance on a measurement that is exact.
 
@@ -41,8 +49,10 @@ See proposal.md for motivation. Constraints that shape the approach:
 
 ## Risks / Trade-offs
 
-- **A stand face mistyped as `Closed Wall - RX` loses its aisle silently.** Same failure as the tag change. -> Mitigation: the run reports every open-to-closed gap it encountered, so a mistyped face surfaces as a one-sided gap rather than vanishing.
-- **Joined or linked walls may not yield a usable `Reference` from a ray hit.** -> Mitigation: probe task runs before anything else; fallback is the nearest perpendicular face's reference, and a hard stop if neither works.
+- **A stand face mistyped as `Closed Wall - RX` loses its aisle silently.** Same failure as the tag change. -> Mitigation: the run reports every gap it skipped because one side was closed, so a mistyped face surfaces rather than vanishing.
+- **A stand with no room, or a room that does not follow its walls, is classified wrongly.** A missing room makes both faces read as aisle-facing, so the stand is measured as an aisle on both sides. -> Mitigation: the run reports every face whose classification was decided by absence of a room over a stand wall, and counts rooms against stand walls.
+- **References from ray hits may not be usable by `NewDimension`.** Resolved by the probe: 0 faces lacked a reference and two dimensions were created and read correctly.
+- **The venue type may differ between models.** The test model had none; `RX - Generic Venue Wall` is the configured name. -> Mitigation: the type names are graph inputs, and the run fails loudly if a configured name matches nothing.
 - **Non-orthogonal stands produce meaningless stretches.** -> Mitigation: detected and reported as skipped rather than dimensioned wrongly.
 - **Crowded junctions may leave a stretch with no clear position.** -> Mitigation: placed at the midpoint and listed in the output; the count is the signal.
 - **Ray count scales with open faces.** A 1000-stand hall is tens of thousands of rays. -> Mitigation: measure runtime in the scale task; rays are per face, not per sample, so this stays linear in stands.

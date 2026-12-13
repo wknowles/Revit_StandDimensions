@@ -7,8 +7,9 @@
 
 ## 2. Faces and pairing
 
-- [ ] 2.1 Pair each qualifying face with the face opposite it; verify no face in a sample aisle appears in two pairs and no pair is emitted twice
-- [ ] 2.2 Record each pair's axial extent and both face offsets; verify the extents against measured geometry in two different aisles
+- [ ] 2.1 Classify each long face as aisle-facing or stand-facing by testing for a room 100 mm along its normal, and report faces over `Closed Wall - RX` that were kept only because no room was found; verify on the sample view that each stand's interior faces are dropped and its aisle faces kept
+- [ ] 2.2 Pair each retained face with the face opposite it; verify no face in a sample aisle appears in two pairs and no pair is emitted twice
+- [ ] 2.3 Record each pair's axial extent and both face offsets; verify the extents against measured geometry in two different aisles
 
 ## 3. Segmentation
 
