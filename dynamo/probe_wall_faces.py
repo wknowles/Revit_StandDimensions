@@ -45,6 +45,11 @@ def in_metres(feet):
     return round(feet * 0.3048, 3)
 
 
+def element_id(el_id):
+    # Revit 2027 removed IntegerValue; older versions have no Value
+    return el_id.Value if hasattr(el_id, "Value") else el_id.IntegerValue
+
+
 log("Revit %s" % doc.Application.VersionName)
 log("Document: %s" % doc.Title)
 log("Active view: %s (%s)" % (doc.ActiveView.Name, doc.ActiveView.ViewType))
@@ -194,7 +199,7 @@ for wall in targets:
             pair_counts[key] = pair_counts.get(key, 0) + 1
             note = "%s id %s, %gm" % (
                 hit_type,
-                hit_id.IntegerValue,
+                element_id(hit_id),
                 in_metres(hit.Proximity),
             )
             face_rows.append((wall, side, offset, note))
@@ -213,7 +218,7 @@ log("%-10s %-18s %-3s %-9s %s" % ("wall", "type", "sd", "offset", "hit"))
 for wall, side, offset, note in face_rows:
     log(
         "%-10s %-18s %-3s %-9.3f %s"
-        % (wall.Id.IntegerValue, wall.WallType.Name[:18], side, in_metres(offset), note)
+        % (element_id(wall.Id), wall.WallType.Name[:18], side, in_metres(offset), note)
     )
 log("")
 
@@ -245,17 +250,17 @@ else:
                 log(
                     "  OK   wall %s -> %s, %gm, dimension %s reads %s"
                     % (
-                        wall.Id.IntegerValue,
+                        element_id(wall.Id),
                         hit_type,
                         in_metres(hit.Proximity),
-                        dim.Id.IntegerValue,
+                        element_id(dim.Id),
                         value,
                     )
                 )
             except Exception as exc:  # noqa: BLE001
                 log(
                     "  FAIL wall %s -> %s, %gm: %s"
-                    % (wall.Id.IntegerValue, hit_type, in_metres(hit.Proximity), exc)
+                    % (element_id(wall.Id), hit_type, in_metres(hit.Proximity), exc)
                 )
     finally:
         TransactionManager.Instance.TransactionTaskDone()
