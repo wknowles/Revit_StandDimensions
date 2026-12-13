@@ -9,14 +9,14 @@
 #
 # What it answers:
 #   1. the exact wall type names in the model
-#   2. which long faces of Open Walls - RX exist, with normals and offsets
+#   2. which long faces of Open Wall - RX exist, with normals and offsets
 #   3. what a ray from each face hits, how far, and whether the hit
 #      carries a Reference that NewDimension accepts
 #   4. how many gaps fall into each type pairing, which the bounding
 #      rule of the spec is built on
 # ------------------------------------------------------------------
 
-WALL_TYPE_NAMES = ["Open Walls - RX", "Closed Walls - RX", "Venue Walls - RX"]
+WALL_TYPE_NAMES = ["Open Wall - RX", "Closed Wall - RX", "RX - Generic Venue Wall"]
 MAX_WALLS = 200
 MAX_TEST_DIMENSIONS = 2
 SEARCH_LIMIT_M = 30.0

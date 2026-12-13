@@ -17,7 +17,7 @@
 
 ## 4. Model audit
 
-- [ ] 4.1 Check every aisle-facing stand wall is typed `Open Walls - RX`; verify by comparing the tagged walls against the aisle frontage in plan, so no exposed face is left unlabelled
+- [ ] 4.1 Check every aisle-facing stand wall is typed `Open Wall - RX`; verify by comparing the tagged walls against the aisle frontage in plan, so no exposed face is left unlabelled
 
 ## 5. Verification
 

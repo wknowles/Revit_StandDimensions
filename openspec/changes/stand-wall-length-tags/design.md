@@ -5,7 +5,7 @@
 See proposal.md for motivation. Constraints that shape the approach:
 
 - Revit 2027, stand walls modelled as walls with a Room inside each stand carrying the stand parameters. Rooms are not needed for labelling; the wall type is the whole discriminator.
-- Two stand wall types: `Open Walls - RX` for faces a visitor can reach, `Closed Walls - RX` for faces backing onto a neighbouring stand.
+- Two stand wall types: `Open Wall - RX` for faces a visitor can reach, `Closed Wall - RX` for faces backing onto a neighbouring stand.
 - The drawing is an exhibition plan set out per view; annotations are view-specific.
 - No access to the model from this repository, so nothing here can be tested outside Revit.
 
@@ -26,7 +26,7 @@ See proposal.md for motivation. Constraints that shape the approach:
 
 **Built-in Length in the label, no shared parameter.** Autodesk's wall-tag documentation lists Length as an instance parameter a wall tag can report, so the label binds to it directly. A shared parameter plus a Dynamo push would only be needed if the Length entry does not appear in the Edit Label list on this Revit build; that is checked first in the runbook.
 
-**The wall type is the filter, and it is applied by isolation at tag time.** Tag All cannot filter by wall type, so the view is temporarily reduced to `Open Walls - RX` (Select All Instances > Visible in View > Isolate Elements), tagged, then restored. Rejected: a permanent view filter that hides `Closed Walls - RX`, which works but forces a second view whenever closed walls must print.
+**The wall type is the filter, and it is applied by isolation at tag time.** Tag All cannot filter by wall type, so the view is temporarily reduced to `Open Wall - RX` (Select All Instances > Visible in View > Isolate Elements), tagged, then restored. Rejected: a permanent view filter that hides `Closed Wall - RX`, which works but forces a second view whenever closed walls must print.
 
 **Tag All Not Tagged, never Tag All.** The former adds labels to untagged walls and leaves existing ones alone, which is what makes refresh cheap. Plain Tag All re-places labels and would move work the user has already positioned.
 
@@ -35,7 +35,7 @@ See proposal.md for motivation. Constraints that shape the approach:
 ## Risks / Trade-offs
 
 - **Length is the location-line length, not the clear stand size.** Accepted explicitly: a 3 m clear stand whose walls sit outside its outline labels 3.1 m. → Mitigation: fix the modelling convention (walls inside the stand outline) rather than the label.
-- **A closed wall facing an aisle loses its label silently.** If a stand's exposed face was modelled as `Closed Walls - RX`, the tag pass simply skips it and nobody notices. → Mitigation: the audit task in tasks.md checks that every aisle-facing stand wall is `Open Walls - RX`.
+- **A closed wall facing an aisle loses its label silently.** If a stand's exposed face was modelled as `Closed Wall - RX`, the tag pass simply skips it and nobody notices. → Mitigation: the audit task in tasks.md checks that every aisle-facing stand wall is `Open Wall - RX`.
 - **Rounding is project-wide.** Tag text follows Project Units > Length, so it cannot round differently from dimensions. → Mitigation: set Length to mm, 0 decimals once.
 - **A wall run split into collinear segments yields several labels, a long single run yields one.** Accept as drawn.
 - **Tags land horizontally even on vertical walls.** Position is centred; rotation is not. Accept; it reads correctly on a plan.

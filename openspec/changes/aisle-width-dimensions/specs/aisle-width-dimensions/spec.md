@@ -8,26 +8,26 @@ Derives the empty gaps between stands on an exhibition plan and dimensions every
 
 ### Requirement: Only accessible gaps between stands are dimensioned
 
-A gap SHALL be dimensioned only when at least one bounding face is `Open Walls - RX` and the face opposite it is `Open Walls - RX` or `Venue Walls - RX`. A gap bounded by `Closed Walls - RX` on both sides SHALL NOT be dimensioned.
+A gap SHALL be dimensioned only when at least one bounding face is `Open Wall - RX` and the face opposite it is `Open Wall - RX` or `RX - Generic Venue Wall`. A gap bounded by `Closed Wall - RX` on both sides SHALL NOT be dimensioned.
 
 #### Scenario: Aisle between two stands
 
-- **WHEN** two facing stand faces are both `Open Walls - RX`
+- **WHEN** two facing stand faces are both `Open Wall - RX`
 - **THEN** the gap between them is dimensioned
 
 #### Scenario: Aisle against the venue wall
 
-- **WHEN** a stand face is `Open Walls - RX` and the face opposite it is `Venue Walls - RX`
+- **WHEN** a stand face is `Open Wall - RX` and the face opposite it is `RX - Generic Venue Wall`
 - **THEN** the gap between them is dimensioned
 
 #### Scenario: Space between two stand backs
 
-- **WHEN** both faces bounding a gap are `Closed Walls - RX`
+- **WHEN** both faces bounding a gap are `Closed Wall - RX`
 - **THEN** the gap is not dimensioned
 
 #### Scenario: Stand face mistyped as closed
 
-- **WHEN** an aisle-facing stand face is typed `Closed Walls - RX`
+- **WHEN** an aisle-facing stand face is typed `Closed Wall - RX`
 - **THEN** its gap is not dimensioned, and no warning is raised
 
 ### Requirement: A width change starts a new dimension

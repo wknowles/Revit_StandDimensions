@@ -8,16 +8,16 @@ Defines how stand wall lengths appear on exhibition floor plans: which walls car
 
 ### Requirement: Only accessible stand walls are labelled
 
-A stand wall SHALL carry a length label if and only if its wall type is `Open Walls - RX`. Walls of type `Closed Walls - RX` SHALL carry none.
+A stand wall SHALL carry a length label if and only if its wall type is `Open Wall - RX`. Walls of type `Closed Wall - RX` SHALL carry none.
 
 #### Scenario: Open wall is labelled
 
-- **WHEN** a view is tagged and a stand wall has type `Open Walls - RX`
+- **WHEN** a view is tagged and a stand wall has type `Open Wall - RX`
 - **THEN** the wall carries exactly one length tag, positioned at the wall's midpoint
 
 #### Scenario: Closed wall is not labelled
 
-- **WHEN** a view is tagged and a stand wall has type `Closed Walls - RX`
+- **WHEN** a view is tagged and a stand wall has type `Closed Wall - RX`
 - **THEN** no length tag is placed on that wall
 
 ### Requirement: The label reports the drawn wall length

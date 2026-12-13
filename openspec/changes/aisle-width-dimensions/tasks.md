@@ -2,8 +2,8 @@
 
 ## 1. Reference probe
 
-- [ ] 1.1 Export every `Open Walls - RX` face with its outward normal and midpoint from a sample view; verify the face count against a manual count in that view
-- [ ] 1.2 Shoot one ray per face and log the hit element, the distance and whether the hit carries a usable `Reference`; verify a dimension can be created from two hit references on both an island stand and a row of clustered stands
+- [x] 1.1 Export every `Open Wall - RX` face with its outward normal and midpoint from a sample view; verify the face count against a manual count in that view
+- [x] 1.2 Shoot one ray per face and log the hit element, the distance and whether the hit carries a usable `Reference`; verify a dimension can be created from two hit references on both an island stand and a row of clustered stands
 
 ## 2. Faces and pairing
 

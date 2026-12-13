@@ -5,7 +5,7 @@
 See proposal.md for motivation. Constraints that shape the approach:
 
 - Aisles are empty space; only walls can be measured, so every decision here starts from wall faces.
-- Two stand wall types, `Open Walls - RX` and `Closed Walls - RX`, plus `Venue Walls - RX` at the hall boundary. The type combination is what separates an accessible aisle from the dead space inside a cluster.
+- Two stand wall types, `Open Wall - RX` and `Closed Wall - RX`, plus `RX - Generic Venue Wall` at the hall boundary. The type combination is what separates an accessible aisle from the dead space inside a cluster.
 - Stands carry their parameters on rooms; rooms are not needed for this and the run must not depend on them.
 - 1000+ stands. Anything that scales with the number of faces per view has to survive that number.
 - Dimensions are view-specific, and their formatting is owned by the dimension type, not by the code that creates them.
@@ -25,7 +25,7 @@ See proposal.md for motivation. Constraints that shape the approach:
 
 ## Decisions
 
-**Ray casting from open faces, using the hit reference.** For each `Open Walls - RX` face, shoot a ray from its midpoint along its outward normal; the first hit gives both the opposing face and the distance, and the hit carries the `Reference` a dimension needs. Pairing and reference acquisition in one operation, which is why this beats every alternative. Rejected: drawn centrelines (manual input the user rejected), distance-field sampling (gives widths but no references for dimensions), room-based measurement (aisles are not rooms).
+**Ray casting from open faces, using the hit reference.** For each `Open Wall - RX` face, shoot a ray from its midpoint along its outward normal; the first hit gives both the opposing face and the distance, and the hit carries the `Reference` a dimension needs. Pairing and reference acquisition in one operation, which is why this beats every alternative. Rejected: drawn centrelines (manual input the user rejected), distance-field sampling (gives widths but no references for dimensions), room-based measurement (aisles are not rooms).
 
 **Segmentation by breakpoints, not by sampling.** Width can only change where a bounding face begins or ends, so the cut points are exactly the face endpoints, and every resulting interval has one width by construction. Deterministic, no sampling tolerance, no missed pinch between samples. Rejected: sampling widths along the aisle at fixed intervals and detecting changes, which needs a tolerance on a measurement that is exact.
 
@@ -41,7 +41,7 @@ See proposal.md for motivation. Constraints that shape the approach:
 
 ## Risks / Trade-offs
 
-- **A stand face mistyped as `Closed Walls - RX` loses its aisle silently.** Same failure as the tag change. -> Mitigation: the run reports every open-to-closed gap it encountered, so a mistyped face surfaces as a one-sided gap rather than vanishing.
+- **A stand face mistyped as `Closed Wall - RX` loses its aisle silently.** Same failure as the tag change. -> Mitigation: the run reports every open-to-closed gap it encountered, so a mistyped face surfaces as a one-sided gap rather than vanishing.
 - **Joined or linked walls may not yield a usable `Reference` from a ray hit.** -> Mitigation: probe task runs before anything else; fallback is the nearest perpendicular face's reference, and a hard stop if neither works.
 - **Non-orthogonal stands produce meaningless stretches.** -> Mitigation: detected and reported as skipped rather than dimensioned wrongly.
 - **Crowded junctions may leave a stretch with no clear position.** -> Mitigation: placed at the midpoint and listed in the output; the count is the signal.

@@ -2,7 +2,7 @@
 
 How to show each stand's drawn wall length on the exhibition plan. No Dynamo, no dimensions. A wall tag reads the wall's Length parameter, so the number follows the wall by itself.
 
-**The rule:** tag only walls of type `Open Walls - RX`. `Closed Walls - RX` walls back onto a neighbouring stand and are never tagged, because a visitor never reads a length on them.
+**The rule:** tag only walls of type `Open Wall - RX`. `Closed Wall - RX` walls back onto a neighbouring stand and are never tagged, because a visitor never reads a length on them.
 
 ## Once per project
 
@@ -14,7 +14,7 @@ How to show each stand's drawn wall length on the exhibition plan. No Dynamo, no
 
 ## Once per view
 
-6. **Select the open walls.** Pick any `Open Walls - RX` wall, then Select All Instances ▸ Visible in View (right-click, or Modify ▸ Select panel).
+6. **Select the open walls.** Pick any `Open Wall - RX` wall, then Select All Instances ▸ Visible in View (right-click, or Modify ▸ Select panel).
 7. **Isolate them.** With that selection active, use the view control bar's sunglasses icon ▸ Temporary Hide/Isolate ▸ Isolate Elements. Only open walls remain visible.
 8. **Tag.** Annotate ▸ Tag ▸ **Tag All Not Tagged** — that is the ribbon button itself, not a submenu; in recent versions there is no separate plain `Tag All` to choose. In the dialog set the Walls row's tag to `Stand - Wall Length`, untick every other category, OK. If the row reads *No Tags Loaded*, the family is not loaded yet (step 5), and if it does not appear in the list at all, the family's category is not set to Wall Tags. Each wall gets one tag at its midpoint.
 9. **Restore.** View control bar ▸ Temporary Hide/Isolate ▸ Reset Temporary Hide/Isolate.
@@ -45,4 +45,4 @@ Changed lengths need nothing at all — the text is live.
 
 ## Belt and braces
 
-Walk the aisles once and confirm every exposed stand face is typed `Open Walls - RX`. A face modelled as `Closed Walls - RX` is skipped by the tagging pass without any warning, and the stand quietly loses its label.
+Walk the aisles once and confirm every exposed stand face is typed `Open Wall - RX`. A face modelled as `Closed Wall - RX` is skipped by the tagging pass without any warning, and the stand quietly loses its label.

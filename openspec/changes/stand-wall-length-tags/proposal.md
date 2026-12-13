@@ -7,7 +7,7 @@ Every stand on the exhibition plan needs its drawn wall length readable on the s
 ## What Changes
 
 - Add a wall tag family that reports the wall's `Length` parameter, formatted in mm with no decimals.
-- Fix the labelling rule: only `Open Walls - RX` walls (visitor-accessible stand exteriors) are tagged. `Closed Walls - RX` walls back onto another stand and are never tagged.
+- Fix the labelling rule: only `Open Wall - RX` walls (visitor-accessible stand exteriors) are tagged. `Closed Wall - RX` walls back onto another stand and are never tagged.
 - Document the tagging workflow for a view: isolate the open-wall type, Tag All Not Tagged, restore.
 - Document how to suppress the redundant tag on an island stand's opposite side without it coming back on the next tagging pass.
 - Drop the Dynamo approach entirely: no dimensions, no reference probing, no stamped elements, nothing to re-run.
