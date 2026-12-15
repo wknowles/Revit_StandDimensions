@@ -4,17 +4,20 @@
 #
 # Paste into a Dynamo Python Script node with a plan view active.
 #
+# Classification rule: a long face of an Open Wall - RX belongs to an
+# aisle when the first wall its ray hits is an Open Wall - RX or a
+# venue wall. A face whose ray hits Closed Wall - RX is not an aisle
+# face. Rooms are not used: in this model a room boundary does not
+# follow the open walls, so point-in-room gave false answers.
+#
 # What it does:
-#   1. classifies each long face of every configured wall: a room
-#      100 mm along its outward normal means it looks into its own
-#      stand and is dropped, no room means it looks into circulation
-#   2. shoots a ray from each aisle-facing Open Wall face, keeps the
-#      pairs where the opposite face is an Open Wall or a venue wall
+#   1. shoots a ray from each long face of every Open Wall - RX
+#   2. keeps the pair when the hit is an Open Wall or a venue wall,
+#      and lists what the excluded faces hit instead
 #   3. records each pair's corridor, axial span and clear width
 #   4. cuts and merges those spans into constant-width stretches
-#   5. reports anomalies: walls with no room on either side (a stand
-#      missing its room), gaps that hit a Closed wall, stretches under
-#      the minimum, and overlapping pairs in one corridor
+#   5. reports how many pairs were seen from both sides, stretches
+#      dropped under the minimum, and overlapping pairs
 # ------------------------------------------------------------------
 
 OPEN_TYPE = "Open Wall - RX"
@@ -22,9 +25,7 @@ VENUE_TYPE = "RX - Generic Venue Wall"
 CLOSED_TYPE = "Closed Wall - RX"
 
 OPPOSITE_TYPES = {OPEN_TYPE, VENUE_TYPE}
-WALL_TYPES = {OPEN_TYPE, VENUE_TYPE, CLOSED_TYPE}
 
-ROOM_PROBE_M = 0.1
 EPS_M = 0.002
 SEARCH_LIMIT_M = 30.0
 MERGE_TOL_MM = 10.0
@@ -38,7 +39,6 @@ clr.AddReference("RevitAPI")
 clr.AddReference("RevitServices")
 
 from Autodesk.Revit.DB import *  # noqa: F403
-from Autodesk.Revit.DB.Architecture import Room  # noqa: F403
 from RevitServices.Persistence import DocumentManager
 
 doc = DocumentManager.Instance.CurrentDBDocument
@@ -56,14 +56,6 @@ def eid(el_id):
 
 def mm(feet):
     return feet * MM_PER_FT
-
-
-def room_at(point):
-    try:
-        room = doc.GetRoomAtPoint(point)
-        return room if isinstance(room, Room) else None
-    except Exception:
-        return None
 
 
 # ---------------------------------------------------------------- setup
@@ -90,16 +82,16 @@ walls = [
     .OfCategory(BuiltInCategory.OST_Walls)
     .WhereElementIsNotElementType()
     .ToElements()
-    if isinstance(w, Wall) and w.WallType.Name in WALL_TYPES
+    if isinstance(w, Wall) and w.WallType.Name == OPEN_TYPE
 ]
-log("Walls of the configured types in this view: %d" % len(walls))
+log("Open Wall - RX walls in this view: %d" % len(walls))
 
 opts = Options()
 opts.ComputeReferences = True
 opts.DetailLevel = ViewDetailLevel.Fine
 intersector = ReferenceIntersector(ElementClassFilter(Wall), FindReferenceTarget.Face, v3d)
 
-# ------------------------------------------------- 1. faces and classification
+# ------------------------------------------------- 1. long faces
 
 faces = []
 for wall in walls:
@@ -115,7 +107,6 @@ for wall in walls:
     z_mid = (bbox.Min.Z + bbox.Max.Z) / 2.0
     centre = XYZ(mid.X, mid.Y, z_mid)
 
-    wall_faces = []
     for body in wall.get_Geometry(opts):
         solid = body if isinstance(body, Solid) else None
         if solid is None:
@@ -132,42 +123,21 @@ for wall in walls:
             if face.Reference is None:
                 continue
             offset = (face.Origin - centre).DotProduct(normal)
-            probe_pt = centre + normal * (abs(offset) + ROOM_PROBE_M * FT_PER_M)
             start_pt = centre + normal * (abs(offset) + EPS_M * FT_PER_M)
-            has_room = room_at(probe_pt) is not None
-            wall_faces.append(
+            faces.append(
                 {
                     "wall": wall,
-                    "type": wall.WallType.Name,
                     "face": face,
                     "ref": face.Reference,
                     "normal": normal,
                     "origin": face.Origin,
                     "start": XYZ(start_pt.X, start_pt.Y, z_mid),
-                    "facing": "stand" if has_room else "aisle",
                     "p0": p0,
                     "p1": p1,
                 }
             )
-    faces.extend(wall_faces)
 
-# walls with no room on either side: a stand whose room is missing or
-# does not touch its walls
-by_wall = {}
-for f in faces:
-    by_wall.setdefault(eid(f["wall"].Id), []).append(f)
-no_room = [
-    wid
-    for wid, fs in by_wall.items()
-    if len(fs) == 2
-    and all(f["facing"] == "aisle" for f in fs)
-    and all(f["type"] != VENUE_TYPE for f in fs)  # venue walls never bound a room
-]
-
-aisle_faces = [f for f in faces if f["type"] == OPEN_TYPE and f["facing"] == "aisle"]
-stand_faces = [f for f in faces if f["facing"] == "stand"]
-log("Long faces: %d (aisle-facing Open Wall: %d, stand-facing: %d)" % (len(faces), len(aisle_faces), len(stand_faces)))
-log("Walls with no room on either side (check these stands): %s" % (no_room if no_room else "none"))
+log("Long faces probed: %d" % len(faces))
 log("")
 
 # ------------------------------------------------- 2. rays and pairing
@@ -175,7 +145,8 @@ log("")
 pairs = {}
 excluded = []
 both_sides = set()
-for src in aisle_faces:
+
+for src in faces:
     hits = intersector.Find(src["start"], src["normal"])
     hit = None
     for cand in hits:
@@ -210,9 +181,7 @@ for src in aisle_faces:
 
     c_src = src["origin"].DotProduct(nc)
     c_hit = hit_pt.DotProduct(nc)
-    s_src = sorted(
-        [src["p0"].DotProduct(da), src["p1"].DotProduct(da)]
-    )
+    s_src = sorted([src["p0"].DotProduct(da), src["p1"].DotProduct(da)])
     hit_curve = hit_el.Location.Curve if isinstance(hit_el.Location, LocationCurve) else None
     if hit_curve is None:
         excluded.append((src, "non-linear hit", hit.Proximity))
@@ -248,7 +217,7 @@ log("Pairs kept: %d (of which seen from both sides: %d)" % (len(pairs), len(both
 for p in sorted(pairs.values(), key=lambda x: (x["sig"], x["s0"])):
     src = p["src"]
     log(
-        "  corridor %-22s span %7.3f-%7.3f m  width %6.3f m  wall %s -> %s %s"
+        "  corridor %-22s span %7.3f-%7.3f m  width %6.3f m  wall %s -> %s %s%s"
         % (
             "%s y=%s" % ("X" if abs(p["sig"][0]) < 1e-3 else "Y", p["sig"][2]),
             p["s0"] * 0.3048,
@@ -257,11 +226,12 @@ for p in sorted(pairs.values(), key=lambda x: (x["sig"], x["s0"])):
             eid(src["wall"].Id),
             p["hit_type"][:12],
             p["hit_id"],
+            "  (both sides)" if tuple(sorted((eid(src["wall"].Id), p["hit_id"]))) in both_sides else "",
         )
     )
 log("")
 
-log("Gaps not dimensioned (source Open Wall face -> what it hit):")
+log("Faces not kept (source Open Wall face -> what it hit):")
 if not excluded:
     log("  none")
 for src, what, dist in excluded[:40]:

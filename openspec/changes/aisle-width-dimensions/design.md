@@ -6,7 +6,7 @@ See proposal.md for motivation. Constraints that shape the approach:
 
 - Aisles are empty space; only walls can be measured, so every decision here starts from wall faces.
 - Two stand wall types, `Open Wall - RX` and `Closed Wall - RX`, plus `RX - Generic Venue Wall` at the hall boundary. The type combination is what separates an accessible aisle from the dead space inside a cluster.
-- Stands carry their parameters on rooms; rooms are the only reliable way to tell a face looking into its own stand from a face looking into an aisle.
+- Stands carry their parameters on rooms, but a room boundary in this model does not follow the open walls, so rooms cannot be used to classify a face as aisle-facing or stand-facing.
 - 1000+ stands. Anything that scales with the number of faces per view has to survive that number.
 - Dimensions are view-specific, and their formatting is owned by the dimension type, not by the code that creates them.
 
@@ -31,7 +31,7 @@ Probe result, against a 43-wall test model on Revit 2027:
 
 ## Decisions
 
-**Aisle-facing faces classified by room membership.** Every wall has two long faces and the ray cannot say which side it left from, so each face is tested first: a point 100 mm along its outward normal, then `GetRoomAtPoint`. A room there means the face looks into its own stand and is dropped; no room means it looks into circulation and is kept. Rooms already exist for every stand, this costs one lookup per face, and it turns "space between stands" into something the model can answer. Rejected: deciding by what the ray hits, which cannot work, since a face looking into its own 4 m stand and a face looking across a 4 m aisle return the same distance and the same wall types.
+**Aisle-facing faces classified by what the ray hits.** Every long face of an `Open Wall - RX` wall casts a ray. The face belongs to an aisle when the first wall hit is `Open Wall - RX` or a venue wall, and does not when the hit is `Closed Wall - RX`. The wall type opposite is the signal: an aisle is open on both sides, while a face backing onto another stand sees a closed wall. Rejected: room membership. Tried after the first probe, sampling 100 mm outside each face with `GetRoomAtPoint`: in the test model a room boundary does not follow the open walls, so the 5 m aisle between walls 386405 and 386425 read as stand-facing on one side, and the classifier dropped real aisles. Rooms exist, but they are not geometrically tight enough to classify faces.
 
 **Ray casting from aisle-facing faces, using the hit reference.** For each retained face, shoot a ray from its midpoint along its outward normal; the first hit gives both the opposing face and the distance, and the hit carries the `Reference` a dimension needs. Pairing and reference acquisition in one operation, which is why this beats every alternative. Rejected: drawn centrelines (manual input the user rejected), distance-field sampling (gives widths but no references for dimensions).
 
@@ -50,7 +50,7 @@ Probe result, against a 43-wall test model on Revit 2027:
 ## Risks / Trade-offs
 
 - **A stand face mistyped as `Closed Wall - RX` loses its aisle silently.** Same failure as the tag change. -> Mitigation: the run reports every gap it skipped because one side was closed, so a mistyped face surfaces rather than vanishing.
-- **A stand with no room, or a room that does not follow its walls, is classified wrongly.** A missing room makes both faces read as aisle-facing, so the stand is measured as an aisle on both sides. -> Mitigation: the run reports every face whose classification was decided by absence of a room over a stand wall, and counts rooms against stand walls.
+- **Two open walls facing each other across a stand's own interior read as an aisle.** An island stand whose walls are all `Open Wall - RX` has interior faces that hit open walls, which the type rule cannot tell from a real aisle. -> Mitigation: the spec's stand-interior scenario. The test model's 386402-386404 pair at 3.993 m is the case to check; if it is a stand interior, a tiebreaker is needed.
 - **References from ray hits may not be usable by `NewDimension`.** Resolved by the probe: 0 faces lacked a reference and two dimensions were created and read correctly.
 - **The venue type may differ between models.** The test model had none; `RX - Generic Venue Wall` is the configured name. -> Mitigation: the type names are graph inputs, and the run fails loudly if a configured name matches nothing.
 - **Non-orthogonal stands produce meaningless stretches.** -> Mitigation: detected and reported as skipped rather than dimensioned wrongly.
