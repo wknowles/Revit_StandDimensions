@@ -157,7 +157,11 @@ by_wall = {}
 for f in faces:
     by_wall.setdefault(eid(f["wall"].Id), []).append(f)
 no_room = [
-    wid for wid, fs in by_wall.items() if len(fs) == 2 and all(f["facing"] == "aisle" for f in fs)
+    wid
+    for wid, fs in by_wall.items()
+    if len(fs) == 2
+    and all(f["facing"] == "aisle" for f in fs)
+    and all(f["type"] != VENUE_TYPE for f in fs)  # venue walls never bound a room
 ]
 
 aisle_faces = [f for f in faces if f["type"] == OPEN_TYPE and f["facing"] == "aisle"]
@@ -170,6 +174,7 @@ log("")
 
 pairs = {}
 excluded = []
+both_sides = set()
 for src in aisle_faces:
     hits = intersector.Find(src["start"], src["normal"])
     hit = None
@@ -193,6 +198,7 @@ for src in aisle_faces:
 
     key = tuple(sorted((eid(src["wall"].Id), eid(hit_id))))
     if key in pairs:
+        both_sides.add(key)  # the opposite face also reads as aisle-facing
         continue
 
     # canonical frame: nc is the perpendicular pointing to one fixed
@@ -238,7 +244,7 @@ for src in aisle_faces:
         "hit_ref": hit.GetReference(),
     }
 
-log("Pairs kept: %d" % len(pairs))
+log("Pairs kept: %d (of which seen from both sides: %d)" % (len(pairs), len(both_sides)))
 for p in sorted(pairs.values(), key=lambda x: (x["sig"], x["s0"])):
     src = p["src"]
     log(
