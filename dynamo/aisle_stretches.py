@@ -39,6 +39,7 @@ clr.AddReference("RevitAPI")
 clr.AddReference("RevitServices")
 
 from Autodesk.Revit.DB import *  # noqa: F403
+from Autodesk.Revit.DB.Architecture import Room  # noqa: F403
 from RevitServices.Persistence import DocumentManager
 
 doc = DocumentManager.Instance.CurrentDBDocument
@@ -56,6 +57,14 @@ def eid(el_id):
 
 def mm(feet):
     return feet * MM_PER_FT
+
+
+def room_at(point):
+    try:
+        room = doc.GetRoomAtPoint(point)
+        return room if isinstance(room, Room) else None
+    except Exception:
+        return None
 
 
 # ---------------------------------------------------------------- setup
@@ -134,6 +143,7 @@ for wall in walls:
                     "start": XYZ(start_pt.X, start_pt.Y, z_mid),
                     "p0": p0,
                     "p1": p1,
+                    "z_mid": z_mid,
                 }
             )
 
@@ -211,13 +221,48 @@ for src in faces:
         "hit_type": hit_type,
         "hit_id": eid(hit_id),
         "hit_ref": hit.GetReference(),
+        "da": da,
+        "nc": nc,
+        "lo": lo,
+        "hi": hi,
+        "z": src["z_mid"],
     }
+
+
+def point_at(p, frac):
+    s = p["s0"] + (p["s1"] - p["s0"]) * frac
+    c = (p["lo"] + p["hi"]) / 2.0
+    xy = p["nc"] * c + p["da"] * s
+    return XYZ(xy.X, xy.Y, p["z"])
+
+
+# ---- tiebreakers for telling an aisle from the inside of a stand ----
+# (a) is the middle of the gap inside a room? a stand's room covers its
+#     inside; an aisle is circulation and has no room on it
+# (b) how far can you walk along the gap from its centre before hitting
+#     a wall? an enclosed cell is short in both directions
+for p in pairs.values():
+    p["in_room"] = sum(
+        1 for frac in (0.25, 0.5, 0.75) if room_at(point_at(p, frac)) is not None
+    )
+    mid = point_at(p, 0.5)
+    axial = []
+    for direction in (p["da"], p["da"].Negate()):
+        dist = SEARCH_LIMIT_M
+        for cand in intersector.Find(mid, direction):
+            if cand.Proximity > SEARCH_LIMIT_M * FT_PER_M:
+                break
+            dist = cand.Proximity * 0.3048
+            break
+        axial.append(round(dist, 3))
+    p["axial"] = axial
 
 log("Pairs kept: %d (of which seen from both sides: %d)" % (len(pairs), len(both_sides)))
 for p in sorted(pairs.values(), key=lambda x: (x["sig"], x["s0"])):
     src = p["src"]
+    extra = "  room %d/3  axial %+.3f/%+.3f" % (p["in_room"], p["axial"][0], p["axial"][1])
     log(
-        "  corridor %-22s span %7.3f-%7.3f m  width %6.3f m  wall %s -> %s %s%s"
+        "  corridor %-22s span %7.3f-%7.3f m  width %6.3f m  wall %s -> %s %s%s%s"
         % (
             "%s y=%s" % ("X" if abs(p["sig"][0]) < 1e-3 else "Y", p["sig"][2]),
             p["s0"] * 0.3048,
@@ -226,6 +271,7 @@ for p in sorted(pairs.values(), key=lambda x: (x["sig"], x["s0"])):
             eid(src["wall"].Id),
             p["hit_type"][:12],
             p["hit_id"],
+            extra,
             "  (both sides)" if tuple(sorted((eid(src["wall"].Id), p["hit_id"]))) in both_sides else "",
         )
     )
@@ -251,11 +297,13 @@ overlaps = []
 for sig, ivs in corridors.items():
     ivs.sort(key=lambda x: x["s0"])
     current = None
+    last_end = None
     for iv in ivs:
         if current is None:
             current = dict(iv)
+            last_end = iv["s1"]
             continue
-        if iv["s0"] < current["s1"] - 1e-6:
+        if iv["s0"] < last_end - 1e-6:
             overlaps.append((sig, current, iv))
         if (
             iv["s0"] <= current["s1"] + 1e-6
@@ -265,6 +313,7 @@ for sig, ivs in corridors.items():
         else:
             stretches.append(current)
             current = dict(iv)
+        last_end = iv["s1"]
     if current is not None:
         stretches.append(current)
 
