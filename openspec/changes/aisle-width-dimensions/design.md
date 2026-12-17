@@ -16,6 +16,9 @@ Probe result, against a 43-wall test model on Revit 2027:
 - Type names are singular: `Open Wall - RX` and `Closed Wall - RX`. The venue type is `RX - Generic Venue Wall`, and the test model contains no walls of it.
 - 86 long faces from 43 walls, no face without a reference, 86 end caps skipped. Both faces of every wall were probed, and every ray that hit anything hit at roughly 4 m whether it started from the aisle side or the stand side. The ray alone cannot say which side it left from, which is the problem the face classification below exists to solve.
 - Walls in this model are a few millimetres thick, so a clear width is within a few millimetres of the centre-line distance.
+- Centre-to-centre dimension test: `Reference.ParseFromStableRepresentation(doc, "<UniqueId>:-9999:1")` parses on Revit 2027 and yields usable references. Two test dimensions read 4.000 m and 14.000 m exactly, matching the centre-to-centre widths.
+- Room sampling at the middle of a gap is not reliable on the test model: 16 of 39 pairs, including venue-facing gaps 9 to 17 m wide, sample inside a room at all three points. Room boundaries there do not describe the stands.
+- Axial clearance from the gap centre along the corridor, both ways, separates the confirmed stand interior 386402-386404 (1.998/1.998 m) from the confirmed 5.000 m aisle 386405-386425 (27.848/6.848 m). Six pairs show a clearance under 2.5 m in one direction and are candidates for stand interiors: the 4.000, 12.000, 19.000 and 22.000 m stretches on corridors X y=182 and Y y=-23818.
 
 ## Goals / Non-Goals
 
@@ -54,7 +57,7 @@ Probe result, against a 43-wall test model on Revit 2027:
 - **A stand face mistyped as `Closed Wall - RX` loses its aisle silently.** Same failure as the tag change. -> Mitigation: the run reports every gap it skipped because one side was closed, so a mistyped face surfaces rather than vanishing.
 - **Two open walls facing each other across a stand's own interior read as an aisle.** An island stand whose walls are all `Open Wall - RX` has interior faces that hit open walls, which the type rule cannot tell from a real aisle. -> Mitigation: the spec's stand-interior scenario. The test model's 386402-386404 pair at 3.993 m is the case to check; if it is a stand interior, a tiebreaker is needed.
 - **References from ray hits may not be usable by `NewDimension`.** Resolved by the probe: 0 faces lacked a reference and two dimensions were created and read correctly.
-- **The centreline reference depends on an undocumented stable-representation code.** Code `1` is the overall centre of the wall on a simple wall; it may differ on complex multi-layer walls. -> Mitigation: the stretch script creates two test dimensions from centre references and logs whether each parses and what it reads; any wall that fails is reported and can fall back to its face reference.
+- **The centreline reference depends on an undocumented stable-representation code.** Code `1` is the overall centre of the wall on a simple wall; it may differ on complex multi-layer walls. -> Resolved for Revit 2027: two test dimensions built from centre references read 4.000 m and 14.000 m exactly. Any wall that fails to parse is still reported.
 - **The venue type may differ between models.** The test model had none; `RX - Generic Venue Wall` is the configured name. -> Mitigation: the type names are graph inputs, and the run fails loudly if a configured name matches nothing.
 - **Non-orthogonal stands produce meaningless stretches.** -> Mitigation: detected and reported as skipped rather than dimensioned wrongly.
 - **Crowded junctions may leave a stretch with no clear position.** -> Mitigation: placed at the midpoint and listed in the output; the count is the signal.

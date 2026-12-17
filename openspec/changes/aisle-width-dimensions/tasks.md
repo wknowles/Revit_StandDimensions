@@ -7,9 +7,10 @@
 
 ## 2. Faces and pairing
 
-- [ ] 2.1 Classify each long face as aisle-facing or stand-facing by testing for a room 100 mm along its normal, and report faces over `Closed Wall - RX` that were kept only because no room was found; verify on the sample view that each stand's interior faces are dropped and its aisle faces kept
-- [ ] 2.2 Pair each retained face with the face opposite it; verify no face in a sample aisle appears in two pairs and no pair is emitted twice
-- [ ] 2.3 Record each pair's axial extent and both face offsets; verify the extents against measured geometry in two different aisles
+- [x] 2.1 Keep every long face of an `Open Wall - RX` whose first ray hit is `Open Wall - RX` or a venue wall, listing faces whose hit is `Closed Wall - RX`; verify on Test_Event that 39 pairs result and every excluded face hit `Closed Wall - RX`
+- [x] 2.2 Pair each retained face with the face opposite it; verify no face in a sample aisle appears in two pairs and no pair is emitted twice
+- [x] 2.3 Record each pair's axial extent and its centre-to-centre width from each wall's overall centre; verify on Test_Event that all 39 centre-to-centre widths are round numbers (4.000, 5.000, 12.000 m and so on)
+- [ ] 2.4 Drop island stand interiors: a gap whose axial clearance from its centre closes within about 2.5 m in at least one direction is inside a stand, not an aisle; verify the confirmed stand interior 386402-386404 is dropped and the confirmed 5.000 m aisle 386405-386425 is kept
 
 ## 3. Segmentation
 
@@ -23,7 +24,7 @@
 
 ## 5. Dimensions
 
-- [ ] 5.1 Create a dimension from the two paired references using the named dimension type; verify the value equals the measured clearance and the type's formatting shows
+- [ ] 5.1 Create a dimension from the two walls' overall-centre references using the named dimension type; verify the value equals the measured centre-to-centre width and the type's formatting shows
 - [ ] 5.2 Place each dimension by sliding along its stretch against the bounding boxes already created; verify no two generated dimensions overlap on a dense sample
 - [ ] 5.3 Report stretches left at their midpoint for want of a clear position; verify the count is zero on the sample, or that each is accounted for
 
