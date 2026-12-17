@@ -8,7 +8,7 @@ The gaps are derivable, though. Aisle width only changes where a bounding wall b
 
 ## What Changes
 
-- Add a Dynamo graph that, on the active view, derives every aisle stretch and places one dimension per stretch showing the clear width.
+- Add a Dynamo graph that, on the active view, derives every aisle stretch and places one dimension per stretch showing the width from wall centre to wall centre.
 - Bounding rule: a stretch qualifies when at least one side is `Open Wall - RX` and the opposite side is `Open Wall - RX` or `RX - Generic Venue Wall`. Closed-to-closed space is never dimensioned.
 - Cut each aisle at every bounding-face end, merge neighbouring stretches of equal width, and drop stretches too short to read.
 - Place each dimension so generated dimensions do not overlap each other, sliding within the stretch to find a clear position.

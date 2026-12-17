@@ -18,6 +18,9 @@
 #   4. cuts and merges those spans into constant-width stretches
 #   5. reports how many pairs were seen from both sides, stretches
 #      dropped under the minimum, and overlapping pairs
+#   6. reports centre-to-centre width per pair, and by default creates
+#      two throwaway centre-dimensions to confirm the centreline
+#      references work (set TEST_CENTRE_DIMENSION = False to skip)
 # ------------------------------------------------------------------
 
 OPEN_TYPE = "Open Wall - RX"
@@ -32,6 +35,12 @@ MERGE_TOL_MM = 10.0
 MIN_STRETCH_MM = 500.0
 FT_PER_M = 1.0 / 0.3048
 MM_PER_FT = 304.8
+
+# creates up to CENTRE_DIM_TESTS throwaway dimensions so we can confirm
+# the centreline references work; undo once afterwards
+TEST_CENTRE_DIMENSION = True
+CENTRE_DIM_TESTS = 2
+CENTRE_REF_FORMAT = "{0}:-9999:1"  # wall UniqueId, then the overall-centre reference code
 
 import clr
 
@@ -65,6 +74,15 @@ def room_at(point):
         return room if isinstance(room, Room) else None
     except Exception:
         return None
+
+
+def wall_centre_coord(wall, nc):
+    bb = wall.get_BoundingBox(None)
+    if bb is None:
+        return 0.0
+    cx = (bb.Min.X + bb.Max.X) / 2.0
+    cy = (bb.Min.Y + bb.Max.Y) / 2.0
+    return XYZ(cx, cy, 0.0).DotProduct(nc)
 
 
 # ---------------------------------------------------------------- setup
@@ -212,15 +230,21 @@ for src in faces:
         int(round(mm(lo))),
         int(round(mm(hi))),
     )
+    c_centre_src = wall_centre_coord(src["wall"], nc)
+    c_centre_hit = wall_centre_coord(hit_el, nc)
     pairs[key] = {
         "sig": sig,
         "s0": s0,
         "s1": s1,
         "width": hi - lo,
+        "width_c": abs(c_centre_src - c_centre_hit),
+        "c_centre_src": c_centre_src,
+        "c_centre_hit": c_centre_hit,
         "src": src,
         "hit_type": hit_type,
         "hit_id": eid(hit_id),
         "hit_ref": hit.GetReference(),
+        "hit_el": hit_el,
         "da": da,
         "nc": nc,
         "lo": lo,
@@ -262,12 +286,13 @@ for p in sorted(pairs.values(), key=lambda x: (x["sig"], x["s0"])):
     src = p["src"]
     extra = "  room %d/3  axial %+.3f/%+.3f" % (p["in_room"], p["axial"][0], p["axial"][1])
     log(
-        "  corridor %-22s span %7.3f-%7.3f m  width %6.3f m  wall %s -> %s %s%s%s"
+        "  corridor %-22s span %7.3f-%7.3f m  width %6.3f (c-c %6.3f) m  wall %s -> %s %s%s%s"
         % (
             "%s y=%s" % ("X" if abs(p["sig"][0]) < 1e-3 else "Y", p["sig"][2]),
             p["s0"] * 0.3048,
             p["s1"] * 0.3048,
             p["width"] * 0.3048,
+            p["width_c"] * 0.3048,
             eid(src["wall"].Id),
             p["hit_type"][:12],
             p["hit_id"],
@@ -350,8 +375,66 @@ if dropped:
             )
         )
 if overlaps:
-    log("Overlapping pairs in one corridor (anomaly, %d):" % len(overlaps))
+    log("Pairs sharing a span in one corridor (%d):" % len(overlaps))
     for sig, a, b in overlaps[:20]:
-        log("  %s: wall %s and wall %s overlap" % (sig, eid(a["src"]["wall"].Id), eid(b["src"]["wall"].Id)))
+        log(
+            "  %s: wall %s (%s) and wall %s (%s) overlap"
+            % (
+                sig,
+                eid(a["src"]["wall"].Id),
+                a["hit_id"],
+                eid(b["src"]["wall"].Id),
+                b["hit_id"],
+            )
+        )
+
+# ------------------------------------------------- 4. centre-to-centre test
+# Revit dimensions reference faces, not centrelines, in the API. A wall's
+# overall-centre reference is nevertheless reachable through the stable
+# representation "<UniqueId>:-9999:1". This checks that on this build it
+# parses and yields a dimension that reads the centre-to-centre distance.
+
+if TEST_CENTRE_DIMENSION and pairs:
+    log("")
+    log("Centre-to-centre dimension test:")
+    tx = Transaction(doc, "aisle centre dimension test")
+    tx.Start()
+    made = 0
+    for p in pairs.values():
+        if made >= CENTRE_DIM_TESTS:
+            break
+        wall_a = p["src"]["wall"]
+        wall_b = p["hit_el"]
+        try:
+            ref_a = Reference.ParseFromStableRepresentation(
+                doc, CENTRE_REF_FORMAT.format(wall_a.UniqueId)
+            )
+            ref_b = Reference.ParseFromStableRepresentation(
+                doc, CENTRE_REF_FORMAT.format(wall_b.UniqueId)
+            )
+        except Exception as exc:  # noqa: BLE001
+            log("  FAIL parse wall %s / %s: %s" % (eid(wall_a.Id), p["hit_id"], exc))
+            continue
+        s_mid = (p["s0"] + p["s1"]) / 2.0
+        def at(c):
+            xy = p["nc"] * c + p["da"] * s_mid
+            return XYZ(xy.X, xy.Y, p["z"])
+        try:
+            line = Line.CreateBound(at(p["c_centre_src"]), at(p["c_centre_hit"]))
+            refs = ReferenceArray()
+            refs.Append(ref_a)
+            refs.Append(ref_b)
+            dim = doc.Create.NewDimension(doc.ActiveView, line, refs)
+            shown = dim.ValueString if hasattr(dim, "ValueString") else "?"
+            log(
+                "  OK   wall %s -> %s, centre refs, dimension %s reads %s (value %.3f m)"
+                % (eid(wall_a.Id), p["hit_id"], eid(dim.Id), shown, dim.Value * 0.3048)
+            )
+            made += 1
+        except Exception as exc:  # noqa: BLE001
+            log("  FAIL wall %s -> %s: %s" % (eid(wall_a.Id), p["hit_id"], exc))
+    tx.Commit()
+    log("Undo once to remove the test dimensions.")
+    log("")
 
 OUT = report  # noqa: F841

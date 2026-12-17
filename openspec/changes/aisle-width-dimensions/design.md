@@ -47,11 +47,14 @@ Probe result, against a 43-wall test model on Revit 2027:
 
 **Both directions in one pass, axis derived from wall orientation.** Aisle orientation comes from grouping faces by direction; nothing tells the graph which way aisles run.
 
+**Dimensions measure wall centre to wall centre.** The UI setting "Prefer: wall centerlines" only governs interactive picking; the API supplies explicit references, which are normally faces, and face references give 3.995 m for a nominal 4 m bay with 5 mm walls. A wall's overall-centre reference is still reachable through its stable representation, `Reference.ParseFromStableRepresentation(doc, "<UniqueId>:-9999:1")`, where `-9999` marks the synthetic wall reference and `1` is the overall centre. Dimensions are created from those two references, and the measured width for segmentation, comparison and reporting is the centre-to-centre distance taken from each wall's geometric centre. Rejected: face references plus text override (loses automatic update), and a reference plane at each centreline (extra elements to create, track and clean up).
+
 ## Risks / Trade-offs
 
 - **A stand face mistyped as `Closed Wall - RX` loses its aisle silently.** Same failure as the tag change. -> Mitigation: the run reports every gap it skipped because one side was closed, so a mistyped face surfaces rather than vanishing.
 - **Two open walls facing each other across a stand's own interior read as an aisle.** An island stand whose walls are all `Open Wall - RX` has interior faces that hit open walls, which the type rule cannot tell from a real aisle. -> Mitigation: the spec's stand-interior scenario. The test model's 386402-386404 pair at 3.993 m is the case to check; if it is a stand interior, a tiebreaker is needed.
 - **References from ray hits may not be usable by `NewDimension`.** Resolved by the probe: 0 faces lacked a reference and two dimensions were created and read correctly.
+- **The centreline reference depends on an undocumented stable-representation code.** Code `1` is the overall centre of the wall on a simple wall; it may differ on complex multi-layer walls. -> Mitigation: the stretch script creates two test dimensions from centre references and logs whether each parses and what it reads; any wall that fails is reported and can fall back to its face reference.
 - **The venue type may differ between models.** The test model had none; `RX - Generic Venue Wall` is the configured name. -> Mitigation: the type names are graph inputs, and the run fails loudly if a configured name matches nothing.
 - **Non-orthogonal stands produce meaningless stretches.** -> Mitigation: detected and reported as skipped rather than dimensioned wrongly.
 - **Crowded junctions may leave a stretch with no clear position.** -> Mitigation: placed at the midpoint and listed in the output; the count is the signal.

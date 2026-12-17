@@ -96,6 +96,20 @@ A stretch shorter than the configured minimum SHALL NOT be dimensioned, and SHAL
 - **WHEN** a bounding face jogs by less than a stretch's worth of length
 - **THEN** no dimension is placed inside that jog
 
+### Requirement: Dimensions measure wall centre to wall centre
+
+A dimension SHALL reference the overall centreline of each bounding wall, so its value is the distance from the centre of one wall to the centre of the other.
+
+#### Scenario: Nominal bay with thin walls
+
+- **WHEN** two walls whose centrelines are 4.000 m apart bound a stretch and the walls are thin
+- **THEN** the dimension reads 4.000 m rather than the face-to-face distance
+
+#### Scenario: Aisle against the venue wall
+
+- **WHEN** a venue wall bounds the gap
+- **THEN** the venue wall's centreline is the reference, not its face
+
 ### Requirement: Formatting comes from the dimension type
 
 The run SHALL place dimensions of a named dimension type and SHALL NOT set units, rounding or text size itself.
