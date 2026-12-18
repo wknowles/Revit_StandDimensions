@@ -19,6 +19,7 @@ Probe result, against a 43-wall test model on Revit 2027:
 - Centre-to-centre dimension test: `Reference.ParseFromStableRepresentation(doc, "<UniqueId>:-9999:1")` parses on Revit 2027 and yields usable references. Two test dimensions read 4.000 m and 14.000 m exactly, matching the centre-to-centre widths.
 - Room sampling at the middle of a gap is not reliable on the test model: 16 of 39 pairs, including venue-facing gaps 9 to 17 m wide, sample inside a room at all three points. Room boundaries there do not describe the stands.
 - Axial clearance from the gap centre along the corridor, both ways, separates the confirmed stand interior 386402-386404 (1.998/1.998 m) from the confirmed 5.000 m aisle 386405-386425 (27.848/6.848 m). Six pairs show a clearance under 2.5 m in one direction and are candidates for stand interiors: the 4.000, 12.000, 19.000 and 22.000 m stretches on corridors X y=182 and Y y=-23818.
+- Ground truth from the model owner on Test_Event: 7 aisles, widths 9, 5, 5, 4, 4, 3, 3 m. Midpoint-ray pairing reports 28 stretches: no 3 m stretch at all, a single 4 m one (a confirmed stand interior), and nine stretches reading 5 m. So the midpoint ray both over-generates stand interiors and open space and misses aisles whose opposite wall is staggered rather than directly opposite the wall midpoint. The pairing method is under redesign; `dynamo/dump_plan.py` dumps wall endpoints and room boundaries so the replacement detector can be built and tested offline against these seven known aisles.
 
 ## Goals / Non-Goals
 
