@@ -80,21 +80,27 @@ def ft(mm_value):
     return mm_value / MM_PER_FT
 
 
-# optional inputs over the defaults
+# optional inputs over the defaults. Dynamo hands unwired ports over as
+# placeholder StackValue objects, so only real strings / numbers count.
 try:
     _in = IN  # noqa: F821
 except Exception:
     _in = None
-if _in:
-    try:
-        if len(_in) > 0 and _in[0]:
-            DIMENSION_TYPE_NAME = str(_in[0])
-        if len(_in) > 1 and _in[1]:
-            MERGE_TOL_MM = float(_in[1])
-        if len(_in) > 2 and _in[2]:
-            MIN_STRETCH_MM = float(_in[2])
-    except Exception:
-        pass
+try:
+    if _in and len(_in) > 0 and isinstance(_in[0], str) and _in[0].strip():
+        DIMENSION_TYPE_NAME = _in[0].strip()
+except Exception:
+    pass
+try:
+    if _in and len(_in) > 1 and isinstance(_in[1], (int, float)) and not isinstance(_in[1], bool):
+        MERGE_TOL_MM = float(_in[1])
+except Exception:
+    pass
+try:
+    if _in and len(_in) > 2 and isinstance(_in[2], (int, float)) and not isinstance(_in[2], bool):
+        MIN_STRETCH_MM = float(_in[2])
+except Exception:
+    pass
 
 
 def in_room(x, y, polygons):
