@@ -6,34 +6,34 @@ Derives the empty gaps between stands on an exhibition plan and dimensions every
 
 ## ADDED Requirements
 
-### Requirement: Only accessible gaps between stands are dimensioned
+### Requirement: Only gaps between stands facing open circulation are dimensioned
 
-A gap SHALL be dimensioned only when at least one bounding face is `Open Wall - RX` and the face opposite it is `Open Wall - RX` or `RX - Generic Venue Wall`. A gap bounded by `Closed Wall - RX` on both sides SHALL NOT be dimensioned.
+A gap SHALL be dimensioned only when both bounding walls are `Open Wall - RX`, the facing side of each lies outside every room, the two walls face each other across clear space, their spans overlap, and the rectangle between them contains no other wall.
 
 #### Scenario: Aisle between two stands
 
-- **WHEN** two facing stand faces are both `Open Wall - RX`
-- **THEN** the gap between them is dimensioned
-
-#### Scenario: Aisle against the venue wall
-
-- **WHEN** a stand face is `Open Wall - RX` and the face opposite it is `RX - Generic Venue Wall`
+- **WHEN** two facing `Open Wall - RX` walls have their facing sides outside every room and clear space between them
 - **THEN** the gap between them is dimensioned
 
 #### Scenario: Space between two stand backs
 
-- **WHEN** both faces bounding a gap are `Closed Wall - RX`
+- **WHEN** both walls bounding a gap are `Closed Wall - RX`
 - **THEN** the gap is not dimensioned
 
 #### Scenario: Space inside a single stand
 
-- **WHEN** a gap lies between two walls of the same stand rather than between two stands
-- **THEN** it is not dimensioned, even where both its faces are `Open Wall - RX`
+- **WHEN** two `Open Wall - RX` walls of the same stand face each other with the stand's room between them
+- **THEN** the gap is not dimensioned, because the facing sides lie inside a room
+
+#### Scenario: Gap against the venue wall
+
+- **WHEN** a stand's open wall faces a `RX - Generic Venue Wall`
+- **THEN** the gap is not dimensioned, because a venue wall is not a stand
 
 #### Scenario: Stand face mistyped as closed
 
 - **WHEN** an aisle-facing stand face is typed `Closed Wall - RX`
-- **THEN** its gap is not dimensioned, and no warning is raised
+- **THEN** the gap is not dimensioned, and the side is listed in the run output as having no opposite partner
 
 ### Requirement: A width change starts a new dimension
 
@@ -105,10 +105,10 @@ A dimension SHALL reference the overall centreline of each bounding wall, so its
 - **WHEN** two walls whose centrelines are 4.000 m apart bound a stretch and the walls are thin
 - **THEN** the dimension reads 4.000 m rather than the face-to-face distance
 
-#### Scenario: Aisle against the venue wall
+#### Scenario: Two bounding walls of different thickness
 
-- **WHEN** a venue wall bounds the gap
-- **THEN** the venue wall's centreline is the reference, not its face
+- **WHEN** the two bounding walls have different thicknesses
+- **THEN** each is referenced at its own centreline and the value is still centre to centre
 
 ### Requirement: Formatting comes from the dimension type
 
