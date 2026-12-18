@@ -101,10 +101,11 @@ class DimensionType(object):
 
 
 class Dimension(object):
-    def __init__(self, did, line, refs):
+    def __init__(self, did, line, refs, dim_type=None):
         self.Id = Id(did)
         self.line = line
-        self.DimensionType = None
+        self.DimensionType = dim_type
+        self.References = list(refs.items) if refs is not None else []
         self._comment = Param(None)
         self.moved = XYZ()
 
@@ -133,12 +134,18 @@ class Dimension(object):
 
 
 class Reference(object):
-    def __init__(self, s=None):
+    def __init__(self, s=None, el_id=None):
         self.s = s
+        self.ElementId = Id(el_id if el_id is not None else 0)
 
     @staticmethod
     def ParseFromStableRepresentation(doc, s):
-        return Reference(s)
+        try:
+            uid_part = s.split(":")[0]
+            el_id = int(uid_part.split("-")[1])
+        except Exception:
+            el_id = 0
+        return Reference(s, el_id)
 
 
 class ReferenceArray(object):
@@ -241,11 +248,11 @@ class Doc(object):
         self.dim_types = [DimensionType("Aisle Widths", 900)]
         self.next_id = 500000
 
-    def new_dim(self, view, line, refs):
-        if all(abs(line.p0.X - line.p1.X) < 1e-9 for _ in [0]) and abs(line.p0.Y - line.p1.Y) < 1e-9:
+    def new_dim(self, view, line, refs, dim_type=None):
+        if abs(line.p0.X - line.p1.X) < 1e-9 and abs(line.p0.Y - line.p1.Y) < 1e-9:
             raise Exception("zero length")
         self.next_id += 1
-        d = Dimension(self.next_id, line, refs)
+        d = Dimension(self.next_id, line, refs, dim_type)
         self.dims.append(d)
         return d
 

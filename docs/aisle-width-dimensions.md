@@ -4,7 +4,7 @@ One Dynamo run dimensions every aisle between stands in the active plan view. No
 
 ## What you need first
 
-1. **A dimension type named `Aisle Widths`.** Duplicate any dimension type, rename it, and set its text, ticks and arrow style. Its formatting and Project Units are what the dimensions print in; the script never sets units. If the type is missing the script stops with a message telling you to create it.
+1. **A dimension type named `Aisle Widths`.** Duplicate any dimension type, rename it, and set its text, ticks and arrow style. Its formatting and Project Units are what the dimensions print in; the script never sets units. If the type is missing the script stops with a message telling you to create it. The type is reserved for the script: every dimension of that type in the view is managed by a rerun.
 2. A plan view active in Revit showing the stands.
 3. The script: `dynamo/aisle_dimensions.py`, pasted whole into one Dynamo **Python Script** node.
 
@@ -37,11 +37,13 @@ With the plan view active, drop the node, paste the script, Run. Optional inputs
 
 ## Rerunning
 
-Run it again after the layout changes. Each created dimension is stamped in its Comments as `AISLE_DIM <wall ids>`.
+Run it again after the layout changes. The script owns the `Aisle Widths` dimension type in the view: it recognises its dimensions by their type and by the two walls each one references (`Dimension.References`). Do not use that type for dimensions you place yourself — the script treats every dimension of that type as its own and deletes any that do not match a stretch.
 
-- **Kept** — same bounding wall pair: left exactly where it is, including any nudges you made; it updates its own value if a wall moves.
-- **Created** — a new stretch.
-- **Deleted** — a stretch that no longer exists (its wall was removed or rebuilt).
+- **Kept** — a dimension of the type whose two referenced walls match a stretch: left exactly where it is, including any nudges you made; it updates its own value if a wall moves.
+- **Created** — a stretch with no matching dimension.
+- **Deleted** — a dimension of the type that no longer matches any stretch (its wall was removed or rebuilt).
+
+Revit 2027 exposes no Comments or Mark parameter on dimensions, so the type and the references are the marker. The report line `Existing Aisle Widths dimensions in view: N -> keep K, delete S, create M` is the check: on an unchanged model, keep should equal N, delete and create zero.
 
 ## Reading the report
 

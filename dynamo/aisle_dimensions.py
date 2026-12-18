@@ -25,8 +25,11 @@
 #   3. Pairs of equal width that touch along one corridor merge into
 #      one stretch.
 #   4. Each stretch becomes one dimension between the two walls'
-#      overall-centre references, stamped in Comments as
-#      "AISLE_DIM <wall ids>". A rerun reconciles by that stamp.
+#      overall-centre references, using the dimension type named
+#      below. That type belongs to the script: a rerun matches the
+#      dimensions of that type in the view by the wall pair each one
+#      references, keeps the matches, deletes the rest and creates
+#      what is missing.
 #
 # Set DRY_RUN = True to get the report without changing the model.
 # ------------------------------------------------------------------
@@ -37,7 +40,6 @@ MERGE_TOL_MM = 10.0
 MIN_STRETCH_MM = 500.0
 SLIDE_STEP_MM = 250.0
 PROBE_MM = 50.0
-STAMP_PREFIX = "AISLE_DIM"
 DRY_RUN = False
 MAX_REPORT = 40
 
@@ -154,15 +156,6 @@ def boxes_intersect(a, b, pad=0.0):
 
 def shift_box(box, dx, dy):
     return (box[0] + dx, box[1] + dy, box[2] + dx, box[3] + dy)
-
-
-def comment_param(el):
-    p = el.get_Parameter(BuiltInParameter.ALL_MODEL_INSTANCE_COMMENTS)
-    if p is None:
-        p = el.LookupParameter("Comments")
-    if p is None:
-        p = el.LookupParameter("Mark")
-    return p
 
 
 # ---------------------------------------------------------------- view
@@ -480,27 +473,54 @@ dim_type = dim_types[0]
 
 # ---------------------------------------------------------------- reconcile
 
+def anchor_member(st):
+    mid = (st["span"][0] + st["span"][1]) / 2.0
+    best = None
+    best_d = 1e9
+    for m in st["members"]:
+        if m["span"][0] - 1e-6 <= mid <= m["span"][1] + 1e-6:
+            return m
+        d = min(abs(mid - m["span"][0]), abs(mid - m["span"][1]))
+        if d < best_d:
+            best_d = d
+            best = m
+    return best
+
+
+for st in kept_stretches:
+    st["anchor"] = anchor_member(st)
+    a, b = st["anchor"]["pair"]
+    st["dim_key"] = "%s-%s" % tuple(sorted((a["w"]["id"], b["w"]["id"])))
+
 desired = {}
 for st in kept_stretches:
-    desired[st["key"]] = st
+    if st["dim_key"] in desired:
+        log("WARNING: two stretches share wall pair %s; only the first is dimensioned" % st["dim_key"])
+        continue
+    desired[st["dim_key"]] = st
 
 
-def stamp_of(el):
-    p = comment_param(el)
-    if p is None:
-        return None
+def referenced_wall_ids(dim):
     try:
-        text = p.AsString()
+        refs = dim.References
     except Exception:
         return None
-    if text and text.startswith(STAMP_PREFIX):
-        return text[len(STAMP_PREFIX):].strip()
-    return None
+    ids = []
+    try:
+        for r in refs:
+            ids.append(eid(r.ElementId))
+    except Exception:
+        try:
+            for i in range(refs.Size):
+                ids.append(eid(refs.get_Item(i).ElementId))
+        except Exception:
+            return None
+    return sorted(ids)
 
 
 existing_by_key = {}
 stale = []
-existing_stamped = 0
+existing_typed = 0
 for el in (
     FilteredElementCollector(doc, view.Id)
     .OfCategory(BuiltInCategory.OST_Dimensions)
@@ -509,18 +529,22 @@ for el in (
 ):
     if not isinstance(el, Dimension):
         continue
-    k = stamp_of(el)
-    if k is None:
+    try:
+        if el.DimensionType is None or el.DimensionType.Name != DIMENSION_TYPE_NAME:
+            continue
+    except Exception:
         continue
-    existing_stamped += 1
-    if k in desired and k not in existing_by_key:
+    existing_typed += 1
+    ids = referenced_wall_ids(el)
+    k = "%s-%s" % (ids[0], ids[1]) if ids and len(ids) == 2 else None
+    if k is not None and k in desired and k not in existing_by_key:
         existing_by_key[k] = el
     else:
         stale.append(el)
 
 missing = [st for k, st in desired.items() if k not in existing_by_key]
-log("Existing stamped dimensions in view: %d -> keep %d, delete %d, create %d" % (
-    existing_stamped, len(existing_by_key), len(stale), len(missing)))
+log("Existing %s dimensions in view: %d -> keep %d, delete %d, create %d" % (
+    DIMENSION_TYPE_NAME, existing_typed, len(existing_by_key), len(stale), len(missing)))
 log("")
 
 if DRY_RUN:
@@ -541,22 +565,9 @@ else:
             if bb is not None:
                 obstacles.append((bb.Min.X, bb.Min.Y, bb.Max.X, bb.Max.Y))
 
-        def anchor_member(st):
-            mid = (st["span"][0] + st["span"][1]) / 2.0
-            best = None
-            best_d = 1e9
-            for m in st["members"]:
-                if m["span"][0] - 1e-6 <= mid <= m["span"][1] + 1e-6:
-                    return m
-                d = min(abs(mid - m["span"][0]), abs(mid - m["span"][1]))
-                if d < best_d:
-                    best_d = d
-                    best = m
-            return best
-
         step = ft(SLIDE_STEP_MM)
         for st in missing:
-            m = anchor_member(st)
+            m = st["anchor"]
             a, b = m["pair"]
             wa, wb = a["w"], b["w"]
             try:
@@ -580,25 +591,17 @@ else:
                 refs.Append(ref_a)
                 refs.Append(ref_b)
                 line = Line.CreateBound(p1, p2)
-                dim = doc.Create.NewDimension(view, line, refs)
+                try:
+                    dim = doc.Create.NewDimension(view, line, refs, dim_type)
+                except Exception:
+                    dim = doc.Create.NewDimension(view, line, refs)
+                    try:
+                        dim.DimensionType = dim_type
+                    except Exception:
+                        pass
             except Exception as exc:
                 log("FAIL create dimension walls %s-%s: %s" % (wa["id"], wb["id"], exc))
                 continue
-            try:
-                dim.DimensionType = dim_type
-            except Exception:
-                try:
-                    dim.ChangeTypeId(dim_type.Id)
-                except Exception:
-                    pass
-            cp = comment_param(dim)
-            if cp is None:
-                log("WARNING: no Comments/Mark parameter to stamp; reruns would duplicate this dimension")
-            else:
-                try:
-                    cp.Set("%s %s" % (STAMP_PREFIX, st["key"]))
-                except Exception as exc:
-                    log("WARNING: could not stamp dimension: %s" % exc)
             bb = dim.get_BoundingBox(view)
             box = (bb.Min.X, bb.Min.Y, bb.Max.X, bb.Max.Y) if bb is not None else None
             moved_to = None

@@ -27,8 +27,8 @@
 
 ## 5. Reconciliation
 
-- [ ] 5.1 Stamp the wall-pair key on each created dimension; verify the key reads back correctly on a second run
-- [ ] 5.2 Diff desired against stamped, creating only the missing and deleting only the stale; verify a moved wall leaves its dimension in place showing the new width
+- [ ] 5.1 Identify created dimensions by the dedicated `Aisle Widths` type and the two walls each references (`Dimension.References`); verify a second run on an unchanged model reports keep equal to existing, delete 0, create 0
+- [ ] 5.2 Reconcile existing typed dimensions against the desired stretches, creating only the missing and deleting only the stale; verify a moved wall leaves its dimension in place showing the new width
 - [ ] 5.3 Verify adding a stand creates only the new dimensions, and deleting one removes only its own
 
 ## 6. Assembly and runbook
