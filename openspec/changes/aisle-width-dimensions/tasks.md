@@ -11,6 +11,7 @@
 - [x] 2.2 Classify each side of an `Open Wall - RX` by testing a point just outside it against the room boundary polygons; verify every Open wall on Test_Event has exactly one aisle-facing side and the island stand's inside faces are stand-facing
 - [x] 2.3 Pair parallel aisle-facing sides of Open walls that face each other with overlapping spans and a clear rectangle between; verify Test_Event gives 12 candidate pairs
 - [x] 2.4 Merge contiguous equal-width pairs along one corridor into stretches; verify `prototype/aisle_detector.py` returns exactly 7 stretches — 9.0 x1, 5.0 x3, 4.0 x1, 3.0 x2 — and no stand interior
+- [x] 2.5 Run the ported `dynamo/aisle_dimensions.py` through `prototype/stub_run.py` (faked Revit API) against the same geometry; verify run 1 creates 7 dimensions, run 2 creates 0 and keeps 7, and removing wall 386402 deletes only its dimension
 
 ## 3. Port the detector into the Dynamo script
 
@@ -33,7 +34,7 @@
 ## 6. Assembly and runbook
 
 - [ ] 6.1 Wire the graph end to end with inputs for the dimension type name, merge tolerance and minimum stretch; verify it runs on the sample view with no manual input
-- [ ] 6.2 Write `docs/aisle-width-dimensions.md` covering the inputs, the pairing and placement rules, what a rerun touches and what the report lists; verify every documented input exists in the graph
+- [x] 6.2 Write `docs/aisle-width-dimensions.md` covering the inputs, the pairing and placement rules, what a rerun touches and what the report lists; verify every documented input exists in the graph
 
 ## 7. Scale
 
